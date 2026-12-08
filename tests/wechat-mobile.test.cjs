@@ -15,6 +15,6 @@ landsby east - Tingting.Li - 07700900004 - 两份
 是小新新呀 (郭老肥):
 Flat 702, Barnard Point, 577 North End Road, Wembley, HA9 0QJ - Yudong Shen - 07700900005 - 圣主`;
 for(const input of [raw,raw.replaceAll(' ', '\u00a0'),raw.replaceAll('\n','\r\n'),raw.replaceAll(':','：'),raw.replaceAll('\n\n','\n')]){
- const rows=parseCustomerText(input,state,map);a.equal(rows.length,5);a.deepEqual(rows.map(r=>r.name),['Trevor','Rui Chen','黄衿','Tingting.Li','Yudong Shen']);a.equal(rows[3].quantity,2);a(rows.every(r=>r.locationConfirmed));a(!JSON.stringify(rows).includes('郭老肥'));a(rows[1].note.includes('猪妹'));a(rows[1].note.includes('现金'));a.equal(rows[4].note,'圣主');a(!rows[1].address.includes('Rui Chen'));a(rows[0].address.includes('11楼'));
+ const rows=parseCustomerText(input,state,map);a.equal(rows.length,5);a.deepEqual(rows.map(r=>r.name),['Trevor','Rui Chen','黄衿','Tingting.Li','Yudong Shen']);a.equal(rows[3].quantity,2);a(rows.every(r=>r.locationConfirmed));a(!JSON.stringify(rows).includes('郭老肥'));a(rows[1].note.includes('猪妹'));a(rows[1].note.includes('现金'));a.equal(rows[4].note,'圣主');a(!rows[1].address.includes('Rui Chen'));a.equal(rows[0].unit,'11楼');a(!rows[0].placeAddress.includes('11楼'));
 }
 a.equal(stripWeChatHeaders('姓名:\n甲\n备注:\n带饮料'),'姓名:\n甲\n备注:\n带饮料');console.log('PASS five mobile WeChat customers across whitespace, CRLF, colon and message spacing variants');

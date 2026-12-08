@@ -1,0 +1,11 @@
+const fs=require('fs'),ts=require('typescript'),a=require('node:assert/strict');
+require.extensions['.ts']=(m,p)=>m._compile(ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,p);
+const {parseCustomerText}=require('../lib/paste-import.ts'),{prepareImportRows}=require('../engine/import-rows.ts');
+const map=JSON.parse(fs.readFileSync('public/data/wembley.json')),state={customers:[],buildings:[],days:[]};
+const drafts=parseCustomerText('Trevor 07700900001 Brookline 11楼 - 带饮料\nBrookline - Alex - 07700900002 - 房间号0522\nBirch House - 小明 - 微信联系',state,map);
+const rows=prepareImportRows(drafts);
+a.equal(rows.length,3);a(rows[0].note.includes('11楼'));a(rows[0].note.includes('带饮料'));a(!rows[0].building.address.includes('11楼'));
+a.equal(rows[0].building.id,rows[1].building.id);a(rows[1].note.includes('0522'));a.equal(rows[2].phone,'');
+drafts[0].note='11楼；新的备注';a.equal(prepareImportRows(drafts)[0].note,'11楼；新的备注');
+drafts[0].locationConfirmed=false;a.throws(()=>prepareImportRows(drafts));
+console.log('PASS native import payload: room notes, canonical address, shared building IDs, WeChat-only contact and blocking validation');

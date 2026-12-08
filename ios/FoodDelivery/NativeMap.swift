@@ -98,6 +98,6 @@ struct NativeMap:View {
                  .shadow(color:.black.opacity(0.15),radius:4,y:2)
                  .padding(10).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing)
             }.clipped().clipShape(RoundedRectangle(cornerRadius:16))
-        }.accessibilityLabel("Wembley Park 配送地图")
+        }.accessibilityElement(children: .contain).accessibilityLabel("Wembley Park 配送地图")
     }
 }
