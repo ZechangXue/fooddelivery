@@ -24,3 +24,11 @@ func londonDate(_ date:Date=Date())->String {let f=DateFormatter();f.timeZone=Ti
 func dateValue(_ value:String)->Date {ISO8601DateFormatter().date(from:value+"T12:00:00Z") ?? Date()}
 func weekday(_ value:String)->String {let f=DateFormatter();f.locale=Locale(identifier:"zh_CN");f.timeZone=TimeZone(identifier:"Europe/London");f.dateFormat="EEEE";return f.string(from:dateValue(value))}
 func totalBoxes(_ day:J)->Int {(day["previousTrips"].list+[day]).reduce(0){$0+$1["orders"].list.reduce(0){$0+$1["quantity"].int}}}
+
+func dialURL(_ value:String)->URL? {
+    let value=value.trimmingCharacters(in:.whitespacesAndNewlines)
+    guard !value.isEmpty,value.allSatisfy({"+0123456789 -()".contains($0)}) else{return nil}
+    let digits=value.filter{"0123456789".contains($0)}
+    guard (7...15).contains(digits.count) else{return nil}
+    return URL(string:"tel:"+(value.hasPrefix("+") ? "+":"")+digits)
+}
