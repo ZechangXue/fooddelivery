@@ -7,13 +7,13 @@ export function normalized(value:string){return value.normalize('NFKC').toLowerC
 /** Identity key for a contact: digits for phone numbers (UK +44 folded to 0), normalized text for WeChat IDs, '' when empty. */
 export function phoneKey(value:string){let digits=value.replace(/\D/g,'');if(digits.length<7)return value.trim()?'id:'+normalized(value.replace(/^\s*(?:微信号?|wechat|wx|vx)\s*[:：]?\s*/i,'')):'';if(digits.startsWith('0044'))digits='0'+digits.slice(4);else if(digits.startsWith('44')&&digits.length===12)digits='0'+digits.slice(2);else if(digits.startsWith('00'))digits=digits.slice(2);return digits;}
 // UK (+44/0044/0…/bare 7…), other countries (+CC or 00CC, up to 15 digits) and Chinese mobiles without +86.
-const phonePattern=/(?<![\d+])(?:(?:\+44|0044)[\s()-]*(?:\(0\)[\s-]*)?(?:\d[\s()-]*){9}\d|(?:\+|00)(?!44)[1-9](?:[ ()-]?\d){6,14}|0(?:[\s()-]*\d){9,10}|7(?:[ \t()-]*\d){9}|1[3-9]\d{9})(?!\d)/g;
+const phonePattern=/(?<![\d+])(?:(?:\+44|0044)[\s()-]*(?:(?:\(0\)|0)[\s-]*)?(?:\d[\s()-]*){9}\d|(?:\+|00)(?!44)[1-9](?:[ ()-]?\d){6,14}|0(?:[\s()-]*\d){9,10}|7(?:[ \t()-]*\d){9}|1[3-9]\d{9})(?!\d)/g;
 /** Turn a matched phone into a dialable, consistently formatted value. */
 function formatPhone(match:string,warnings:string[]):{phone:string;contact:'uk'|'intl'}{
  let phone=match.replace(/\(0\)/,'').replace(/[^+\d]/g,'');
  if(phone.startsWith('0044'))phone='+44'+phone.slice(4);
  if(phone.startsWith('00'))phone='+'+phone.slice(2);
- if(phone.startsWith('+44'))phone='0'+phone.slice(3);
+ if(phone.startsWith('+44'))phone='0'+phone.slice(3).replace(/^0/,'');
  if(/^7\d{9}$/.test(phone)){phone='0'+phone;warnings.push('英国手机号已补开头 0，请核对');}
  if(/^1[3-9]\d{9}$/.test(phone)){phone='+86'+phone;warnings.push('识别为中国手机号，已补 +86');return {phone,contact:'intl'};}
  if(phone.startsWith('+')){warnings.push('非英国号码（'+phone.slice(0,3)+'…），请核对能否拨打');return {phone,contact:'intl'};}
@@ -101,7 +101,7 @@ const noisePrefix=/(?<![\p{L}\p{N}])(?:QL|quintain\s+living|quintain)(?![\p{L}\p
 function correctCompactAddress(text:string,map:MapData,warnings:string[]){
  const {compact,specific}=mapAliases(map);
  text=text.replace(noisePrefix,' ');
- text=text.replace(/\b[a-z]{7,}(?:house|court)\b/gi,token=>{const options=compact.map(a=>({a,d:editDistance(normalized(token),normalized(a))})).filter(x=>x.d<=1).sort((a,b)=>a.d-b.d);const names=[...new Set(options.filter(x=>x.d===options[0]?.d).map(x=>normalized(x.a)))];if(names.length!==1)return token;const match=options[0];warnings.push('楼名拼写已匹配为 '+match.a+'，请核对');return match.a;});
+ text=text.replace(/\b[a-z]{2,}(?:house|court)\b/gi,token=>{const options=compact.map(a=>({a,d:editDistance(normalized(token),normalized(a))})).filter(x=>x.d<=1).sort((a,b)=>a.d-b.d);const names=[...new Set(options.filter(x=>x.d===options[0]?.d).map(x=>normalized(x.a)))];if(names.length!==1)return token;const match=options[0];if(match.d>0)warnings.push('楼名拼写已匹配为 '+match.a+'，请核对');return match.a;});
  // Misspelt multi-word names ("Ark Wembely", "canvas author house"): only when no building name is spelt correctly.
  if(specific.some(a=>hasName(text,a)))return text;
  const tokens=[...text.matchAll(/[A-Za-z][A-Za-z']*/g)];let best:{alias:string;start:number;end:number;d:number;len:number}|undefined;
@@ -198,7 +198,10 @@ export function parseCustomerText(input:string,state:State,map:MapData):ImportDr
  if(normalizedInput.length>15000)throw new Error('一次最多粘贴 15000 个字，请分批导入');
  const isStandalone=(line:string)=>{
   if(/^\s*(?:姓名|名字|客户|地址|电话|手机|备注|邮编|数量|份数|name|address|phone|tel|notes?|postcode)\s*[:：]/i.test(line))return false;
-  if(wechatIdPattern.test(line)&&suggestLocations(correctCompactAddress(line,map,[]),state.buildings,map).length)return true;
+  // Explicit WeChat contact plus an address starts a record even if the building is not in the catalogue.
+  // An unmatched location must be reviewed as its own customer, never absorbed into the previous one.
+  const explicitContact=wechatIdPattern.test(line)||/微信联系|联系微信|加微信|微信沟通|wechat\s+only/i.test(line);
+  if(explicitContact&&(suggestLocations(correctCompactAddress(line,map,[]),state.buildings,map).length||/\b(?:house|court|gardens?|apartments?|heights|road|rd|way|street|lane|walk)\b|公寓|大厦/i.test(line)))return true;
   const clean=extractNotes(correctCompactAddress(line,map,[])).rest;
   if(!suggestLocations(clean,state.buildings,map).length)return false;
   let remainder=clean.replace(/\bcanvas\s+students?\b/gi,' ');
