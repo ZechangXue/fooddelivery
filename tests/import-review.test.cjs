@@ -1,0 +1,17 @@
+const fs=require('fs'),ts=require('typescript'),a=require('node:assert/strict');require.extensions['.ts']=(m,p)=>m._compile(ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:1,target:9}}).outputText,p);
+const {reviewIssues}=require('../lib/import-review.ts');
+const row={name:'Trevor',phone:'07700900001',customerId:'known',buildingId:'b',buildingName:'Brookline',address:'49 Fulton Road',lat:51.56,lng:-.275,locationConfirmed:true,quantity:1,contact:'uk',warnings:['按唯一电话号码匹配常客；原文中的其他称呼已保留为备注，请核对','英国手机号已补开头 0，请核对','纯单点，盒饭记为 0 盒；仍参与配送','沿用了常客档案里的备注']};
+a.deepEqual(reviewIssues(row),[]);
+a.deepEqual(reviewIssues({...row,name:''}),['缺少姓名']);
+a.deepEqual(reviewIssues({...row,phone:'',contact:'wechat'}),['微信联系，没有电话']);
+a.deepEqual(reviewIssues({...row,phone:'微信 tom_12345678',contact:'wechat'}),['微信联系，没有电话']);
+a(reviewIssues({...row,phone:'0736596903'}).includes('电话号码格式或位数需核对'));
+const short={...row,phone:'0736596903',warnings:['电话号码位数不足，请核对；未猜补数字']};
+a(reviewIssues({...row,phone:'12345'}).length);
+a(reviewIssues({...row,locationConfirmed:false}).includes('公寓位置未确定'));
+a(reviewIssues({...row,warnings:['此名称对应多栋楼，请在下面选择具体楼栋']}).includes('请确认具体公寓'));
+a.deepEqual(reviewIssues({...row,locationReviewed:true,warnings:['此名称对应多栋楼，请在下面选择具体楼栋']}),[]);
+a.deepEqual(reviewIssues({...row,contact:'intl',phone:'+491630000000'}),[]);
+a(reviewIssues({...row,customerId:'',contact:'intl',phone:'+491630000000'}).length);
+a(reviewIssues({...row,warnings:['与第 1 条联系方式相同，可能重复，请删除其中一条']}).length);
+console.log('PASS focused review: known customers quiet, missing names, location ambiguity, phone review, WeChat-only and duplicates');

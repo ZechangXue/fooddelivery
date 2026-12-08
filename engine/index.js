@@ -1,3 +1,4 @@
+import {reviewIssues} from '../lib/import-review';
 import {prepareImportRows} from './import-rows';
 import {parseCustomerText,searchLocations} from '../lib/paste-import';
 import {newDay,localDate,editTrip,nextTrip,startDelivery,setDelivered,pendingStops} from '../lib/delivery';
@@ -28,7 +29,8 @@ export async function run(op,p={}){
  case 'start':return startDelivery(p.day);
  case 'delivered':{let plan=p.day.plan;for(const id of p.ids)plan=setDelivered(plan,id,p.done);return {...p.day,plan};}
  case 'prepareImport':return prepareImportRows(p.rows);
- case 'parse':return parseCustomerText(p.text,p.state,map);
+ case 'parse':return parseCustomerText(p.text,p.state,map).map(r=>({...r,reviewIssues:reviewIssues(r)}));
+ case 'review':return p.rows.map(r=>({key:r.key,issues:reviewIssues(r)}));
  case 'locations':return searchLocations(p.text,p.state.buildings,map).map(x=>({...x.place,name:buildingLabel(x.place.name)}));
  case 'plan':return calculate(p);
  case 'remaining':return calculate({...p,mode:'remaining'});

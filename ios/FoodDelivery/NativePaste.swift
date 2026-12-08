@@ -10,18 +10,11 @@ struct PasteSheet:View {
     @State private var selected:Int?
     @State private var search=""
     @State private var results:[J]=[]
+    @State private var reviewByKey:[String:[String]]=[:]
     private func field(_ i:Int,_ key:String)->Binding<String> {
-        Binding(get:{rows.indices.contains(i) ? rows[i][key].text:""},set:{if rows.indices.contains(i){rows[i][key]=str($0);if key=="address"{rows[i]["placeAddress"]=str($0)}}})
+        Binding(get:{rows.indices.contains(i) ? rows[i][key].text:""},set:{if rows.indices.contains(i){rows[i][key]=str($0);if key=="address"{rows[i]["placeAddress"]=str($0)};if key=="phone"{rows[i]["phoneReviewed"] = .bool(true);rows[i]["contact"] = .null}}})
     }
-    private func issues(_ r:J)->[String] {
-        var list:[String]=[]
-        if r["name"].text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{list.append("缺姓名")}
-        if !r["locationConfirmed"].flag || !r["lat"].exists || !r["lng"].exists{list.append("未定位楼栋")}
-        if r["phone"].text.isEmpty && r["contact"].text != "wechat"{list.append("缺联系方式")}
-        let warning=r["warnings"].list.map(\.text).first {w in ["请核对","重复","请选择","请补充","请确认","请拆成"].contains(where:{w.contains($0)}) && !w.contains("已补开头 0")}
-        if list.isEmpty,let warning=warning{list.append(warning)}
-        return list
-    }
+    private func issues(_ r:J)->[String] {reviewByKey[r["key"].text] ?? r["reviewIssues"].list.map(\.text)}
     private var flagged:[Int]{rows.indices.filter{!issues(rows[$0]).isEmpty}}
     var body:some View {
         NavigationStack {
@@ -35,10 +28,10 @@ struct PasteSheet:View {
                             Text("自动过滤发送人标题，支持国际号码和微信联系；识别后可逐项修改。").font(.caption).foregroundStyle(.secondary)
                             if !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
                                 if !previewError.isEmpty {Text(previewError).foregroundColor(.orange)}
-                                else {Text("预计 \(preview.count) 位顾客 · \(preview.filter{!issues($0).isEmpty}.count) 位需要核对").font(.subheadline).accessibilityIdentifier("importPreview")}
+                                else {Text("预计 \(preview.count) 位顾客 · \(preview.filter{!$0["reviewIssues"].list.isEmpty}.count) 位需要核对").font(.subheadline).accessibilityIdentifier("importPreview")}
                             }
                             MainButton(title:"识别顾客",icon:"text.viewfinder") {
-                                s.perform {rows=try await s.call("parse",obj(["text":str(text),"state":s.state])).list}
+                                s.perform {reviewByKey=[:];rows=try await s.call("parse",obj(["text":str(text),"state":s.state])).list}
                             }.disabled(s.busy || text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                         }
                         if !flagged.isEmpty {
@@ -66,6 +59,15 @@ struct PasteSheet:View {
             }
             .background(Theme.background).navigationTitle("批量添加顾客")
             .toolbar{Button("关闭"){dismiss()}}
+            .task(id:rows) {
+                guard !rows.isEmpty else{reviewByKey=[:];return}
+                do {
+                    try await Task.sleep(nanoseconds:150_000_000)
+                    let result=try await s.call("review",obj(["rows":.array(rows)]))
+                    guard !Task.isCancelled else{return}
+                    reviewByKey=Dictionary(uniqueKeysWithValues:result.list.map{($0["key"].text,$0["issues"].list.map(\.text))})
+                }catch is CancellationError {} catch {if !Task.isCancelled{s.handle(error)}}
+            }
             .task(id:text) {
                 do {
                     try await Task.sleep(nanoseconds:300_000_000)
@@ -96,7 +98,7 @@ struct PasteSheet:View {
             TextField("房号 / 楼层",text:field(i,"unit")).textFieldStyle(.roundedBorder)
             TextField("本次备注",text:field(i,"note"),axis:.vertical).textFieldStyle(.roundedBorder)
             if !rows[i]["unit"].text.isEmpty{Text("房号会保存在此顾客的备注中，不改动楼栋地址。").font(.caption).foregroundStyle(.secondary)}
-            if !rows[i]["warnings"].list.isEmpty{Text(rows[i]["warnings"].list.map(\.text).joined(separator:"；")).font(.caption).foregroundColor(.orange)}
+            if !issues(rows[i]).isEmpty{Text(issues(rows[i]).joined(separator:"；")).font(.caption).foregroundColor(.orange)}
             DisclosureGroup("查看原文"){Text(rows[i]["raw"].text).font(.caption)}
         }
     }
@@ -113,13 +115,13 @@ struct PasteSheet:View {
                             for key in ["lat","lng"]{rows[i][key]=b[key]}
                             rows[i]["buildingId"]=b["id"];rows[i]["buildingName"]=b["name"]
                             rows[i]["address"]=b["address"];rows[i]["placeAddress"]=b["address"]
-                            rows[i]["locationConfirmed"] = .bool(true)
+                            rows[i]["locationConfirmed"] = .bool(true);rows[i]["locationReviewed"] = .bool(true)
                         };selected=nil
                     }label:{Text(b["name"].text).padding(12).frame(maxWidth:.infinity,alignment:.leading)}
                 }
                 if let i=selected,rows.indices.contains(i) {
                     NativeMap(pin:rows[i]["lat"].exists ? obj(["lat":rows[i]["lat"],"lng":rows[i]["lng"]]):.null,onPick:{lng,lat in
-                        rows[i]["lat"]=num(lat);rows[i]["lng"]=num(lng);rows[i]["buildingId"]=str("");rows[i]["locationConfirmed"] = .bool(true)
+                        rows[i]["lat"]=num(lat);rows[i]["lng"]=num(lng);rows[i]["buildingId"]=str("");rows[i]["locationConfirmed"] = .bool(true);rows[i]["locationReviewed"] = .bool(true)
                     }).frame(height:380)
                 }
             }.padding()}.navigationTitle("选择交接点").toolbar{Button("完成"){selected=nil}}

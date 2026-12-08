@@ -23,7 +23,7 @@ final class NativeScreensTests:XCTestCase {
         XCTAssertTrue(app.buttons["放大地图"].waitForExistence(timeout:5))
         let zoom=app.buttons["放大地图"]
         XCTAssertLessThanOrEqual(zoom.frame.width,48)
-        XCTAssertGreaterThanOrEqual(zoom.frame.height,44)
+        XCTAssertGreaterThanOrEqual(zoom.frame.height,43.9) // XCTest CGRect conversion may round 44 to 43.999999999999986
         capture("06-map")
         zoom.tap()
         app.buttons["显示完整路线"].tap()
